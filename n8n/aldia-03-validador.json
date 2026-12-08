@@ -1,0 +1,71 @@
+{
+  "name": "AlDía 03 · Validador",
+  "nodes": [
+    {
+      "id": "edb8fe0c-a10b-4877-a8a2-22e729891d05",
+      "name": "Notas",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -340
+      ],
+      "parameters": {
+        "content": "## AlDía 03 · Validador\nDevuelve `ok`, `revisar` (sin fecha, pasada o a más de 2 años) o `duplicado` (misma fecha con igual monto o título). No usa IA ni credenciales.",
+        "height": 260,
+        "width": 520
+      }
+    },
+    {
+      "id": "605d314f-f7c9-48bf-ad6e-9db62365bdf2",
+      "name": "Cuando lo llama el Orquestador",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "95f77e1a-ef67-4b9d-90b3-0a2b40879b26",
+      "name": "Validar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const { extraction, items, today } = $input.first().json;\nconst limpio = (titulo) =>\n  String(titulo)\n    .normalize(\"NFD\")\n    .replace(/[\\u0300-\\u036f]/g, \"\")\n    .toLowerCase()\n    .replace(/[^a-z0-9]+/g, \" \")\n    .trim();\n\nconst limite = `${Number(today.slice(0, 4)) + 2}${today.slice(4)}`;\nconst { dueDate, amountClp, title } = extraction;\nconst repetido = items.some(\n  (item) =>\n    item.dueDate === dueDate &&\n    ((amountClp !== null && item.amountClp === amountClp) || limpio(item.title) === limpio(title)),\n);\n\nlet validation = \"ok\";\nif (!dueDate || dueDate < today || dueDate > limite) validation = \"revisar\";\nif (repetido) validation = \"duplicado\";\nreturn [{ json: { validation } }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Cuando lo llama el Orquestador": {
+      "main": [
+        [
+          {
+            "node": "Validar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Santiago",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "executionTimeout": 300,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {}
+}
