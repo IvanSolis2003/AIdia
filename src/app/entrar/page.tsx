@@ -24,7 +24,11 @@ export default async function Entrar({ searchParams }: { searchParams: Promise<{
           AlDía
         </Typography>
         <Typography color="text.secondary">Captura cuentas, avisos y garantías, y déjalos en tu calendario.</Typography>
-        {error && <Alert severity="error">No pudimos iniciar tu sesión. Inténtalo otra vez.</Alert>}
+        {error && (
+          <Alert severity="error">
+            {error === "AccessDenied" ? "Esta cuenta no tiene acceso a AlDía." : "No pudimos iniciar tu sesión. Inténtalo otra vez."}
+          </Alert>
+        )}
         <form action={entrarConGoogle}>
           <Button type="submit" variant="contained" size="large" fullWidth>
             Entrar con Google

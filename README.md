@@ -20,6 +20,7 @@ Copia `.env.example` a `.env.local` y completa:
 | `AUTH_SECRET` | Secreto de la sesión; genera uno con `npx auth secret` |
 | `AUTH_GOOGLE_ID` | ID del cliente OAuth |
 | `AUTH_GOOGLE_SECRET` | Secreto del cliente OAuth |
+| `ALLOWED_EMAILS` | Correos de Google que pueden entrar, separados por coma. Vacía, no entra nadie |
 
 ## Google Cloud
 
