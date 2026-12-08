@@ -66,6 +66,7 @@ model User {
   email             String             @unique
   name              String?
   timeZone          String             @default("America/Santiago")
+  autoSchedule      Boolean            @default(false)
   createdAt         DateTime           @default(now())
   googleConnection  GoogleConnection?
   inboxSources      InboxSource[]
