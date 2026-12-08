@@ -1,0 +1,202 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ConnectionStatus {
+  conectado
+  expirado
+  desconectado
+}
+
+enum InboxMode {
+  reenvio
+  etiqueta
+}
+
+enum CaptureOrigin {
+  foto
+  pdf
+  texto
+  correo
+}
+
+enum CaptureStatus {
+  recibida
+  procesando
+  procesada
+  fallo
+}
+
+enum Kind {
+  cuenta
+  aviso
+  garantia
+  vencimiento
+  pregunta
+  otro
+}
+
+enum ItemStatus {
+  propuesto
+  confirmado
+  hecho
+  descartado
+}
+
+enum ItemOrigin {
+  auto
+  manual
+}
+
+enum SyncState {
+  sin_calendario
+  pendiente
+  sincronizado
+}
+
+model User {
+  id                String             @id @default(cuid())
+  email             String             @unique
+  name              String?
+  timeZone          String             @default("America/Santiago")
+  createdAt         DateTime           @default(now())
+  googleConnection  GoogleConnection?
+  inboxSources      InboxSource[]
+  captures          Capture[]
+  extractions       Extraction[]
+  items             Item[]
+  reminders         Reminder[]
+  pushSubscriptions PushSubscription[]
+  auditLogs         AuditLog[]
+}
+
+model GoogleConnection {
+  id                    String           @id @default(cuid())
+  userId                String           @unique
+  accessTokenEncrypted  String?
+  refreshTokenEncrypted String?
+  scopes                String[]
+  calendarId            String?
+  status                ConnectionStatus @default(desconectado)
+  expiresAt             DateTime?
+  updatedAt             DateTime         @updatedAt
+  user                  User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model InboxSource {
+  id        String    @id @default(cuid())
+  userId    String
+  address   String
+  mode      InboxMode
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, address])
+}
+
+model Capture {
+  id          String        @id @default(cuid())
+  userId      String
+  origin      CaptureOrigin
+  fileUrl     String?
+  text        String?
+  hash        String
+  status      CaptureStatus @default(recibida)
+  createdAt   DateTime      @default(now())
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  extractions Extraction[]
+
+  @@unique([userId, hash])
+}
+
+model Extraction {
+  id            String    @id @default(cuid())
+  userId        String
+  captureId     String
+  kind          Kind
+  title         String
+  dueDate       DateTime? @db.Date
+  amountClp     Int?
+  category      String?
+  confidence    Float
+  evidence      String?
+  rawJson       Json
+  promptVersion String
+  createdAt     DateTime  @default(now())
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  capture       Capture   @relation(fields: [captureId], references: [id], onDelete: Cascade)
+  items         Item[]
+
+  @@unique([captureId, promptVersion])
+  @@index([userId])
+}
+
+model Item {
+  id              String      @id @default(cuid())
+  userId          String
+  extractionId    String?
+  title           String
+  dueDate         DateTime    @db.Date
+  amountClp       Int?
+  category        String?
+  status          ItemStatus  @default(propuesto)
+  origin          ItemOrigin  @default(manual)
+  dedupeKey       String
+  calendarEventId String?
+  syncState       SyncState   @default(sin_calendario)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  extraction      Extraction? @relation(fields: [extractionId], references: [id], onDelete: SetNull)
+  reminders       Reminder[]
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, status, dueDate])
+}
+
+model Reminder {
+  id       String    @id @default(cuid())
+  userId   String
+  itemId   String
+  remindAt DateTime
+  sentAt   DateTime?
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  item     Item      @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@unique([itemId, remindAt])
+  @@index([userId])
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  device    String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String
+  action    String
+  entity    String
+  entityId  String?
+  detail    Json?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
