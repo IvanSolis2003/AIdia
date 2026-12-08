@@ -1,0 +1,11 @@
+# AlDía: reglas del proyecto
+- Producto: PWA que captura cuentas, avisos y garantías, extrae fecha y monto con agentes en n8n, pide confirmación y agenda en Google Calendar.
+- Stack: Next.js (App Router), TypeScript, MUI, Prisma, PostgreSQL en Neon, Auth.js con Google, Vercel Blob, Zod, Vitest, Playwright.
+- Idioma: toda la interfaz y los mensajes en español de Chile. Montos en CLP con separador de miles. Fechas en zona America/Santiago.
+- Cada tabla y cada consulta filtra por userId, tomado de la sesión. Nunca confiar en un userId enviado por el cliente.
+- Secretos solo en variables de entorno; nunca en el repositorio ni en logs. Tokens de Google cifrados en la base.
+- Todo JSON que venga de n8n o de la IA se valida con Zod antes de guardarse.
+- Nada se agenda sin regla: confianza de 0,90 o más y sin duplicado; el resto queda propuesto.
+- Pie de toda pantalla: el crédito oficial de iasmtech.com (regla de marca).
+- Una rama y un PR por etapa, commits pequeños y pruebas pasando antes de cerrar.
+- No agregar dependencias sin explicar por qué.
