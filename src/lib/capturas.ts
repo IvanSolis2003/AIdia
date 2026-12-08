@@ -3,7 +3,7 @@ import { borrarArchivo, leerArchivo } from "@/lib/almacen";
 import { LIMITE_BYTES, MAX_TEXTO, esRutaPropia } from "@/lib/archivos";
 import { prisma } from "@/lib/db";
 
-export type Resultado = { estado: "creada" } | { estado: "repetida" } | { estado: "error"; mensaje: string };
+export type Resultado = { estado: "creada"; id: string } | { estado: "repetida" } | { estado: "error"; mensaje: string };
 
 type DatosCaptura = {
   userId: string;
@@ -61,7 +61,7 @@ export async function registrarArchivo(userId: string, ruta: string): Promise<Re
   }
 
   const { nueva, captura } = await crearSiNoExiste({ userId, origin, hash: huella(contenido), fileUrl: archivo.url });
-  if (nueva) return { estado: "creada" };
+  if (nueva) return { estado: "creada", id: captura.id };
   if (captura.fileUrl !== archivo.url) await borrarArchivo(archivo.url);
   return { estado: "repetida" };
 }
@@ -70,8 +70,8 @@ export async function registrarTexto(userId: string, texto: string): Promise<Res
   const limpio = texto.replace(/\r\n/g, "\n").trim();
   if (!limpio) return error("Pega un texto antes de guardar.");
   if (limpio.length > MAX_TEXTO) return error("El texto es demasiado largo.");
-  const { nueva } = await crearSiNoExiste({ userId, origin: "texto", hash: huella(limpio), text: limpio });
-  return { estado: nueva ? "creada" : "repetida" };
+  const { nueva, captura } = await crearSiNoExiste({ userId, origin: "texto", hash: huella(limpio), text: limpio });
+  return nueva ? { estado: "creada", id: captura.id } : { estado: "repetida" };
 }
 
 export function listarCapturas(userId: string) {

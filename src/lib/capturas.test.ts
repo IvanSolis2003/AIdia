@@ -89,12 +89,12 @@ beforeEach(() => {
 describe("subida válida", () => {
   it("crea la captura como recibida", async () => {
     const ruta = subir("ana", "cuenta de luz.pdf", "%PDF-1.7 cuenta");
-    expect(await registrarArchivo("ana", ruta)).toEqual({ estado: "creada" });
+    expect(await registrarArchivo("ana", ruta)).toMatchObject({ estado: "creada" });
     expect(estado.filas).toMatchObject([{ userId: "ana", origin: "pdf", status: "recibida", fileUrl: ruta }]);
   });
 
   it("guarda un texto pegado", async () => {
-    expect(await registrarTexto("ana", "  Vence el 09/12  ")).toEqual({ estado: "creada" });
+    expect(await registrarTexto("ana", "  Vence el 09/12  ")).toMatchObject({ estado: "creada" });
     expect(estado.filas).toMatchObject([{ origin: "texto", status: "recibida" }]);
   });
 
@@ -139,7 +139,7 @@ describe("archivo repetido", () => {
 
   it("cuenta los repetidos por usuario", async () => {
     await registrarArchivo("ana", subir("ana", "a.pdf", "%PDF-1.7 igual"));
-    expect(await registrarArchivo("beto", subir("beto", "a.pdf", "%PDF-1.7 igual"))).toEqual({ estado: "creada" });
+    expect(await registrarArchivo("beto", subir("beto", "a.pdf", "%PDF-1.7 igual"))).toMatchObject({ estado: "creada" });
   });
 });
 
@@ -183,7 +183,7 @@ describe("borrar una captura", () => {
   it("permite volver a subir lo borrado", async () => {
     await registrarTexto("ana", "Vence el 09/12");
     await borrarCaptura("ana", "cap_1");
-    expect(await registrarTexto("ana", "Vence el 09/12")).toEqual({ estado: "creada" });
+    expect(await registrarTexto("ana", "Vence el 09/12")).toMatchObject({ estado: "creada" });
   });
 
   it("no borra la captura de otro usuario", async () => {
