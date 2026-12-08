@@ -2,7 +2,7 @@
 
 PWA instalable para capturar cuentas, avisos y garantías, revisar la fecha y el monto, y dejarlos en Google Calendar.
 
-Estado: etapa 2 de 6 (captura de documentos).
+Estado: etapa 3 de 6 (agentes y confirmación). Faltan los flujos de n8n.
 
 ## Requisitos
 
@@ -23,6 +23,9 @@ Copia `.env.example` a `.env.local` y completa:
 | `AUTH_GOOGLE_SECRET` | Secreto del cliente OAuth |
 | `ALLOWED_EMAILS` | Correos de Google que pueden entrar, separados por coma. Vacía, no entra nadie |
 | `BLOB_READ_WRITE_TOKEN` | Token del almacén de Vercel Blob |
+| `APP_URL` | Dirección pública de la app, para que n8n descargue los archivos |
+| `N8N_WEBHOOK_URL` | Webhook de n8n. Vacía, las capturas quedan como recibidas |
+| `N8N_SIGNING_SECRET` | Secreto compartido para firmar las llamadas; usa 32 bytes aleatorios o más |
 
 ## Google Cloud
 
@@ -43,6 +46,21 @@ El navegador sube el archivo directo al almacén, porque las funciones de Vercel
 ## Compartir hacia AlDía
 
 Con la app instalada en Android, AlDía aparece en el menú de compartir. En iPhone no está disponible: usa los botones de Capturar.
+
+## Puente con n8n
+
+Las llamadas en ambos sentidos llevan dos cabeceras: `x-aldia-marca` (segundos desde 1970) y `x-aldia-firma` (HMAC-SHA256 en hexadecimal de `marca.cuerpo`). Se rechaza lo que tenga más de 5 minutos.
+
+| Dirección | Contenido |
+| --- | --- |
+| App → `N8N_WEBHOOK_URL` | `captureId`, `today`, `text`, `fileUrl` (enlace firmado) e `items` existentes |
+| n8n → `POST /api/n8n/resultado` | El contrato de `src/lib/contrato.ts`, o `{ captureId, error }` |
+
+Para probar sin n8n, define `APP_URL=http://localhost:3000`, `N8N_WEBHOOK_URL=http://localhost:5679/webhook/aldia-captura` y un secreto, y en otra terminal corre:
+
+```bash
+node --env-file=.env.local scripts/simulador-n8n.mjs
+```
 
 ## Correr en local
 
@@ -72,5 +90,6 @@ npm run build
 | `next-auth` (Auth.js v5, en beta) | Inicio de sesión con Google y sesión en cookie httpOnly |
 | `prisma`, `@prisma/client`, `@prisma/adapter-neon` | Modelo de datos, migraciones y conexión a Neon |
 | `@vercel/blob` | Archivos privados y subida directa desde el navegador |
+| `zod` | Validar lo que devuelven n8n y la IA antes de guardarlo |
 | `vitest` | Pruebas |
 | `typescript`, `eslint`, `eslint-config-next`, `@types/*` | Tipos y revisión de código |
