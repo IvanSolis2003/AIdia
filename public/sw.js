@@ -1,0 +1,88 @@
+const VERSION = "v1";
+const ESTATICOS = `aldia-estaticos-${VERSION}`;
+const PAGINAS = `aldia-paginas-${VERSION}`;
+const SIN_CONEXION = "/sin-conexion.html";
+const ESPERA_RED_MS = 3500;
+const MAX_PAGINAS = 30;
+const MAX_ESTATICOS = 200;
+
+self.addEventListener("install", (evento) => {
+  evento.waitUntil(
+    caches
+      .open(ESTATICOS)
+      .then((cache) => cache.add(SIN_CONEXION))
+      .then(() => self.skipWaiting()),
+  );
+});
+
+self.addEventListener("activate", (evento) => {
+  evento.waitUntil(
+    (async () => {
+      const nombres = await caches.keys();
+      await Promise.all(
+        nombres
+          .filter((nombre) => nombre.startsWith("aldia-") && nombre !== ESTATICOS && nombre !== PAGINAS)
+          .map((nombre) => caches.delete(nombre)),
+      );
+      await self.clients.claim();
+    })(),
+  );
+});
+
+function esperar(ms) {
+  return new Promise((resolver) => setTimeout(resolver, ms));
+}
+
+function paginaSinConexion() {
+  return caches.match(SIN_CONEXION, { ignoreVary: true }).then((guardada) => guardada ?? Response.error());
+}
+
+async function recortar(cache, maximo) {
+  const llaves = (await cache.keys()).filter((llave) => new URL(llave.url).pathname !== SIN_CONEXION);
+  await Promise.all(llaves.slice(0, Math.max(0, llaves.length - maximo)).map((llave) => cache.delete(llave)));
+}
+
+async function primeroEstatico(request) {
+  const cache = await caches.open(ESTATICOS);
+  const guardada = await cache.match(request);
+  if (guardada) return guardada;
+  const respuesta = await fetch(request);
+  if (respuesta.ok) cache.put(request, respuesta.clone()).then(() => recortar(cache, MAX_ESTATICOS));
+  return respuesta;
+}
+
+async function redPrimero(request) {
+  const cache = await caches.open(PAGINAS);
+  const guardada = await cache.match(request, { ignoreVary: true });
+
+  const red = fetch(request).then((respuesta) => {
+    if (respuesta.ok && !respuesta.redirected) {
+      cache.put(request, respuesta.clone()).then(() => recortar(cache, MAX_PAGINAS));
+    }
+    return respuesta;
+  });
+
+  if (guardada) {
+    return Promise.race([red.catch(() => guardada), esperar(ESPERA_RED_MS).then(() => guardada)]);
+  }
+
+  return red.catch(paginaSinConexion);
+}
+
+self.addEventListener("fetch", (evento) => {
+  const request = evento.request;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  const ruta = url.pathname;
+  if (ruta.startsWith("/api/")) return;
+
+  if (ruta.startsWith("/_next/static/") || ruta.startsWith("/icons/") || ruta === "/apple-touch-icon.png") {
+    evento.respondWith(primeroEstatico(request));
+    return;
+  }
+
+  if (request.mode === "navigate") {
+    evento.respondWith(ruta === "/entrar" ? fetch(request).catch(paginaSinConexion) : redPrimero(request));
+  }
+});
