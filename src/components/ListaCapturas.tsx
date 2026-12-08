@@ -3,6 +3,7 @@ import Link from "@mui/material/Link";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
+import { BotonBorrar } from "@/components/BotonBorrar";
 import type { listarCapturas } from "@/lib/capturas";
 
 type Captura = Awaited<ReturnType<typeof listarCapturas>>[number];
@@ -53,6 +54,9 @@ export function ListaCapturas({ capturas }: { capturas: Captura[] }) {
               Ver archivo
             </Link>
           )}
+          <Stack direction="row" sx={{ justifyContent: "flex-end" }}>
+            <BotonBorrar id={captura.id} nombre={nombre(captura)} />
+          </Stack>
         </Paper>
       ))}
     </Stack>

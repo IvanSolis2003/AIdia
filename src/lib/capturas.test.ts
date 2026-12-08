@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GET } from "@/app/api/capturas/[id]/archivo/route";
 import { POST } from "@/app/api/capturas/subida/route";
 import { LIMITE_BYTES, esRutaPropia, problemaDeArchivo, rutaDeArchivo } from "@/lib/archivos";
-import { listarCapturas, registrarArchivo, registrarTexto } from "@/lib/capturas";
+import { borrarCaptura, listarCapturas, registrarArchivo, registrarTexto } from "@/lib/capturas";
 
 type Fila = { id: string; userId: string; hash: string; fileUrl?: string; origin: string; status: string };
 
@@ -10,6 +10,7 @@ const estado = vi.hoisted(() => ({
   filas: [] as Fila[],
   archivos: new Map<string, string>(),
   usuario: null as string | null,
+  itemsBorrados: [] as unknown[],
 }));
 
 vi.mock("@/lib/sesion", () => ({ usuarioActual: async () => estado.usuario }));
@@ -30,7 +31,16 @@ vi.mock("@/lib/db", () => {
     Object.entries(filtro).every(([campo, valor]) => fila[campo as keyof Fila] === valor);
   return {
     prisma: () => ({
+      $transaction: async (operaciones: Promise<unknown>[]) => Promise.all(operaciones),
+      item: {
+        deleteMany: async ({ where }: { where: unknown }) => {
+          estado.itemsBorrados.push(where);
+        },
+      },
       capture: {
+        deleteMany: async ({ where }: { where: Partial<Fila> }) => {
+          estado.filas.splice(0, estado.filas.length, ...estado.filas.filter((fila) => !coincide(fila, where)));
+        },
         findUnique: async ({ where }: { where: { userId_hash: Partial<Fila> } }) =>
           estado.filas.find((fila) => coincide(fila, where.userId_hash)) ?? null,
         findFirst: async ({ where }: { where: Partial<Fila> }) =>
@@ -72,6 +82,7 @@ beforeEach(() => {
   estado.filas.length = 0;
   estado.archivos.clear();
   estado.usuario = null;
+  estado.itemsBorrados.length = 0;
   vi.stubEnv("BLOB_READ_WRITE_TOKEN", "vercel_blob_rw_tiendaprueba_secretoprueba");
 });
 
@@ -155,5 +166,31 @@ describe("capturas de otro usuario", () => {
     expect((await verArchivo("cap_1")).status).toBe(404);
     estado.usuario = "ana";
     expect((await verArchivo("cap_1")).status).toBe(200);
+  });
+});
+
+describe("borrar una captura", () => {
+  it("elimina el archivo, la captura y solo los ítems sin confirmar", async () => {
+    await registrarArchivo("ana", subir("ana", "cuenta.pdf", "%PDF-1.7 de ana"));
+    expect(await borrarCaptura("ana", "cap_1")).toBe(true);
+    expect(estado.filas).toEqual([]);
+    expect(estado.archivos.size).toBe(0);
+    expect(estado.itemsBorrados).toEqual([
+      { userId: "ana", status: { in: ["propuesto", "descartado"] }, extraction: { captureId: "cap_1" } },
+    ]);
+  });
+
+  it("permite volver a subir lo borrado", async () => {
+    await registrarTexto("ana", "Vence el 09/12");
+    await borrarCaptura("ana", "cap_1");
+    expect(await registrarTexto("ana", "Vence el 09/12")).toEqual({ estado: "creada" });
+  });
+
+  it("no borra la captura de otro usuario", async () => {
+    await registrarArchivo("ana", subir("ana", "cuenta.pdf", "%PDF-1.7 de ana"));
+    expect(await borrarCaptura("beto", "cap_1")).toBe(false);
+    expect(estado.filas).toHaveLength(1);
+    expect(estado.archivos.size).toBe(1);
+    expect(estado.itemsBorrados).toEqual([]);
   });
 });

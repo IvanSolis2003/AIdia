@@ -81,3 +81,16 @@ export function listarCapturas(userId: string) {
 export function obtenerCaptura(userId: string, id: string) {
   return prisma().capture.findFirst({ where: { id, userId } });
 }
+
+export async function borrarCaptura(userId: string, id: string) {
+  const captura = await obtenerCaptura(userId, id);
+  if (!captura) return false;
+  if (captura.fileUrl) await borrarArchivo(captura.fileUrl);
+  await prisma().$transaction([
+    prisma().item.deleteMany({
+      where: { userId, status: { in: ["propuesto", "descartado"] }, extraction: { captureId: id } },
+    }),
+    prisma().capture.deleteMany({ where: { id, userId } }),
+  ]);
+  return true;
+}
