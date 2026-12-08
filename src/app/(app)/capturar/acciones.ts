@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { registrarArchivo, registrarTexto, type Resultado } from "@/lib/capturas";
+import { borrarCaptura, registrarArchivo, registrarTexto, type Resultado } from "@/lib/capturas";
 import { usuarioActual } from "@/lib/sesion";
 
 async function conSesion(registrar: (userId: string) => Promise<Resultado>): Promise<Resultado> {
@@ -18,4 +18,11 @@ export async function guardarArchivo(ruta: string) {
 
 export async function guardarTexto(texto: string) {
   return conSesion((userId) => registrarTexto(userId, String(texto)));
+}
+
+export async function eliminarCaptura(id: string) {
+  const userId = await usuarioActual();
+  if (!userId) throw new Error("Sin sesión");
+  await borrarCaptura(userId, String(id));
+  revalidatePath("/capturar");
 }
