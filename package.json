@@ -20,6 +20,7 @@
     "@mui/material-nextjs": "^9.6.0",
     "@prisma/adapter-neon": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "@vercel/blob": "^2.9.0",
     "next": "16.5.1",
     "next-auth": "5.0.0-beta.32",
     "react": "19.3.0",

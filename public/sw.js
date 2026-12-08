@@ -2,6 +2,8 @@ const VERSION = "v1";
 const ESTATICOS = `aldia-estaticos-${VERSION}`;
 const PAGINAS = `aldia-paginas-${VERSION}`;
 const SIN_CONEXION = "/sin-conexion.html";
+const COMPARTIDO = "aldia-compartido";
+const DESTINO_COMPARTIDO = "/capturar/compartir";
 const ESPERA_RED_MS = 3500;
 const MAX_PAGINAS = 30;
 const MAX_ESTATICOS = 200;
@@ -21,7 +23,7 @@ self.addEventListener("activate", (evento) => {
       const nombres = await caches.keys();
       await Promise.all(
         nombres
-          .filter((nombre) => nombre.startsWith("aldia-") && nombre !== ESTATICOS && nombre !== PAGINAS)
+          .filter((nombre) => nombre.startsWith("aldia-") && ![ESTATICOS, PAGINAS, COMPARTIDO].includes(nombre))
           .map((nombre) => caches.delete(nombre)),
       );
       await self.clients.claim();
@@ -69,12 +71,39 @@ async function redPrimero(request) {
   return red.catch(paginaSinConexion);
 }
 
+async function recibirCompartido(request) {
+  const datos = await request.formData();
+  await caches.delete(COMPARTIDO);
+  const cache = await caches.open(COMPARTIDO);
+  const archivos = datos.getAll("archivo").filter((archivo) => typeof archivo !== "string");
+
+  await Promise.all(
+    archivos.map((archivo, indice) =>
+      cache.put(
+        `/compartido/archivo-${indice}`,
+        new Response(archivo, {
+          headers: { "Content-Type": archivo.type, "X-Nombre": encodeURIComponent(archivo.name) },
+        }),
+      ),
+    ),
+  );
+
+  const texto = ["title", "text", "url"].map((campo) => datos.get(campo)).filter(Boolean).join("\n");
+  if (!archivos.length && texto) await cache.put("/compartido/texto", new Response(texto));
+
+  return Response.redirect("/capturar?compartido=1", 303);
+}
+
 self.addEventListener("fetch", (evento) => {
   const request = evento.request;
-  if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   const ruta = url.pathname;
+  if (request.method === "POST" && ruta === DESTINO_COMPARTIDO) {
+    evento.respondWith(recibirCompartido(request));
+    return;
+  }
+  if (request.method !== "GET") return;
   if (ruta.startsWith("/api/")) return;
 
   if (ruta.startsWith("/_next/static/") || ruta.startsWith("/icons/") || ruta === "/apple-touch-icon.png") {

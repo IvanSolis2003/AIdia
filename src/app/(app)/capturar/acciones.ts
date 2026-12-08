@@ -1,0 +1,21 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { registrarArchivo, registrarTexto, type Resultado } from "@/lib/capturas";
+import { usuarioActual } from "@/lib/sesion";
+
+async function conSesion(registrar: (userId: string) => Promise<Resultado>): Promise<Resultado> {
+  const userId = await usuarioActual();
+  if (!userId) return { estado: "error", mensaje: "Tu sesión terminó. Vuelve a entrar." };
+  const resultado = await registrar(userId);
+  revalidatePath("/capturar");
+  return resultado;
+}
+
+export async function guardarArchivo(ruta: string) {
+  return conSesion((userId) => registrarArchivo(userId, String(ruta)));
+}
+
+export async function guardarTexto(texto: string) {
+  return conSesion((userId) => registrarTexto(userId, String(texto)));
+}
