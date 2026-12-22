@@ -2,7 +2,7 @@
 
 PWA instalable para capturar cuentas, avisos y garantías, revisar la fecha y el monto, y dejarlos en Google Calendar.
 
-Estado: etapa 3 de 6 (agentes y confirmación).
+Estado: etapa 4 de 6 (Google Calendar).
 
 ## Requisitos
 
@@ -26,6 +26,7 @@ Copia `.env.example` a `.env.local` y completa:
 | `APP_URL` | Dirección pública de la app, para que n8n descargue los archivos |
 | `N8N_WEBHOOK_URL` | Webhook de n8n. Vacía, las capturas quedan como recibidas |
 | `N8N_SIGNING_SECRET` | Secreto compartido para firmar las llamadas; usa 32 bytes aleatorios o más |
+| `GOOGLE_TOKEN_KEY` | Clave para cifrar los tokens de Google (AES-256-GCM): 32 bytes en base64, con `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`. Si la cambias, hay que reconectar Google |
 
 ## Google Cloud
 
@@ -33,7 +34,16 @@ Copia `.env.example` a `.env.local` y completa:
 2. Crea un cliente OAuth de tipo aplicación web.
 3. Agrega como URI de redirección `http://localhost:3000/api/auth/callback/google` y la equivalente de cada dominio donde publiques.
 
-La app pide solo perfil y correo.
+El inicio de sesión pide solo perfil y correo.
+
+### Google Calendar
+
+1. En el mismo proyecto de Google Cloud, activa la API de Google Calendar.
+2. En la pantalla de consentimiento, agrega el permiso `calendar.events` (calendario principal) y `calendar.app.created` (calendario propio de AlDía, que solo da acceso a los calendarios que crea la app).
+3. Agrega como URI de redirección `http://localhost:3000/api/google/callback` y la equivalente de cada dominio.
+4. En Más, elige **Conectar** con tu calendario principal o con uno propio de AlDía. La app pide solo el permiso de la opción elegida.
+
+Mientras el proyecto de Google esté en modo de prueba, la conexión puede expirar a los 7 días: Más y Calendario avisan, los vencimientos se conservan y se agendan al reconectar. Desconectar borra los tokens y revoca el acceso; los eventos ya creados quedan en tu calendario.
 
 ## Vercel Blob
 
