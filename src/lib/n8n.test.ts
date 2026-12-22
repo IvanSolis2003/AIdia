@@ -9,7 +9,10 @@ import { resolverItem } from "@/lib/pendientes";
 type Fila = Record<string, unknown>;
 
 const estado = vi.hoisted(() => ({
-  tablas: { capture: [], extraction: [], item: [], auditLog: [] } as Record<string, Record<string, unknown>[]>,
+  tablas: { capture: [], extraction: [], item: [], auditLog: [], googleConnection: [] } as Record<
+    string,
+    Record<string, unknown>[]
+  >,
   agendaSola: false,
 }));
 
@@ -22,6 +25,7 @@ vi.mock("@/lib/db", () => {
     Object.entries(filtro).every(([campo, valor]) => {
       if (campo === "userId_dedupeKey") return coincide(fila, valor as Fila);
       if (valor && typeof valor === "object" && "notIn" in valor) return !(valor.notIn as unknown[]).includes(fila[campo]);
+      if (valor && typeof valor === "object" && "in" in valor) return (valor.in as unknown[]).includes(fila[campo]);
       return fila[campo] === valor;
     });
   const tabla = (nombre: string) => ({
@@ -47,6 +51,7 @@ vi.mock("@/lib/db", () => {
     extraction: tabla("extraction"),
     item: tabla("item"),
     auditLog: tabla("auditLog"),
+    googleConnection: tabla("googleConnection"),
     $transaction: async (tarea: (tx: unknown) => unknown) => tarea(cliente),
   };
   return { prisma: () => cliente };

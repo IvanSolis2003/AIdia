@@ -1,3 +1,4 @@
+import { sincronizarItem } from "@/lib/calendario";
 import type { ResultadoN8n } from "@/lib/contrato";
 import { prisma } from "@/lib/db";
 import { claveDuplicado, seAgendaSola } from "@/lib/decision";
@@ -9,8 +10,9 @@ export async function guardarResultado(datos: ResultadoN8n) {
   });
   if (!captura) return "no_encontrado";
   const { id, userId } = captura;
+  let agendado: string | null = null;
 
-  return prisma().$transaction(async (tx) => {
+  const estado = await prisma().$transaction(async (tx) => {
     const tomada = await tx.capture.updateMany({
       where: { id, userId, status: { notIn: ["procesada"] } },
       data: { status: "error" in datos ? "fallo" : "procesada" },
@@ -67,7 +69,10 @@ export async function guardarResultado(datos: ResultadoN8n) {
     });
     if (sola) {
       await tx.auditLog.create({ data: { userId, action: "confirmar_auto", entity: "Item", entityId: item.id } });
+      agendado = item.id;
     }
     return "guardado";
   });
+  if (agendado) await sincronizarItem(userId, agendado);
+  return estado;
 }
