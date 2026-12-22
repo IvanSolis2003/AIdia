@@ -1,16 +1,40 @@
+import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
+import Chip from "@mui/material/Chip";
 import Paper from "@mui/material/Paper";
+import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { cambiarAgendaAutomatica } from "@/app/(app)/acciones";
+import { cambiarAgendaAutomatica, desconectarCalendario } from "@/app/(app)/acciones";
 import { auth, signOut } from "@/auth";
 import { BotonSalir } from "@/components/BotonSalir";
 import { Pantalla } from "@/components/Pantalla";
 import { prisma } from "@/lib/db";
+import { conexionDe } from "@/lib/google";
 
-export default async function Mas() {
+const AVISOS = {
+  conectado: { severidad: "success", texto: "Google Calendar quedó conectado." },
+  cancelado: { severidad: "info", texto: "No se conectó Google Calendar." },
+  sin_permiso: { severidad: "warning", texto: "Falta aceptar el permiso del calendario. Vuelve a intentarlo y deja marcada la casilla." },
+  sin_configurar: { severidad: "warning", texto: "Faltan variables de entorno para conectar Google Calendar." },
+  invalido: { severidad: "error", texto: "No pudimos verificar la conexión. Vuelve a intentarlo." },
+  error: { severidad: "error", texto: "Google no completó la conexión. Vuelve a intentarlo." },
+} as const;
+
+const ESTADOS = {
+  conectado: { etiqueta: "Conectado", color: "success" },
+  expirado: { etiqueta: "Expirado", color: "warning" },
+  desconectado: { etiqueta: "Desconectado", color: "default" },
+} as const;
+
+export default async function Mas({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
   const sesion = await auth();
-  const usuario = await prisma().user.findUnique({ where: { id: sesion?.user?.id ?? "" } });
+  const userId = sesion?.user?.id ?? "";
+  const usuario = await prisma().user.findUnique({ where: { id: userId } });
+  const conexion = userId ? await conexionDe(userId) : null;
+  const { google } = await searchParams;
   const activa = usuario?.autoSchedule ?? false;
+  const estado = conexion?.status ?? "desconectado";
+  const aviso = Object.hasOwn(AVISOS, google ?? "") ? AVISOS[google as keyof typeof AVISOS] : null;
 
   async function salir() {
     "use server";
@@ -19,6 +43,35 @@ export default async function Mas() {
 
   return (
     <Pantalla titulo="Más" texto={`Sesión iniciada como ${sesion?.user?.email ?? ""}.`}>
+      {aviso && <Alert severity={aviso.severidad}>{aviso.texto}</Alert>}
+      <Paper variant="outlined" sx={{ p: 2 }}>
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center", mb: 0.5 }}>
+          <Typography sx={{ fontWeight: 700 }}>Google Calendar</Typography>
+          <Chip size="small" label={ESTADOS[estado].etiqueta} color={ESTADOS[estado].color} />
+        </Stack>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+          {estado === "conectado" &&
+            `Los vencimientos que confirmes se agendan en ${conexion?.calendarId === "primary" ? "tu calendario principal" : "el calendario AlDía"}.`}
+          {estado === "expirado" && "La conexión expiró. Tus vencimientos siguen aquí y se agendarán al reconectar."}
+          {estado === "desconectado" && "Conéctalo para que lo que confirmes aparezca en tu calendario."}
+        </Typography>
+        {estado === "conectado" ? (
+          <form action={desconectarCalendario}>
+            <Button type="submit" variant="outlined" size="small">
+              Desconectar
+            </Button>
+          </form>
+        ) : (
+          <Stack component="form" action="/api/google/conectar" method="get" spacing={1} sx={{ alignItems: "flex-start" }}>
+            <Button type="submit" name="calendario" value="principal" variant="contained" size="small">
+              {estado === "expirado" ? "Reconectar" : "Conectar"} con mi calendario principal
+            </Button>
+            <Button type="submit" name="calendario" value="aldia" variant="outlined" size="small">
+              {estado === "expirado" ? "Reconectar" : "Conectar"} con un calendario propio de AlDía
+            </Button>
+          </Stack>
+        )}
+      </Paper>
       <Paper variant="outlined" sx={{ p: 2 }}>
         <Typography sx={{ fontWeight: 700 }}>Agendar automáticamente: {activa ? "activado" : "desactivado"}</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
