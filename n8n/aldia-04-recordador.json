@@ -1,0 +1,190 @@
+{
+  "name": "AlDía 04 · Recordador",
+  "nodes": [
+    {
+      "id": "7c13bdf6-7b8f-4de1-acc8-8ac2059098ae",
+      "name": "Notas",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -340
+      ],
+      "parameters": {
+        "content": "## AlDía 04 · Recordador\nCada hora le pide a la app que revise qué avisar. La app decide: a 3 y 1 día del vencimiento y el resumen de los domingos, a la hora que cada persona eligió, y cada aviso sale una sola vez. Este flujo no lee ni escribe la base.\n\nAntes de publicar: completa **Config** y elige la credencial **Crypto** en **Firmar aviso**.",
+        "height": 240,
+        "width": 520
+      }
+    },
+    {
+      "id": "d89f704b-2f77-455c-8d83-3795a78b851c",
+      "name": "Cada hora",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 1,
+              "triggerAtMinute": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "65e86afa-f484-43f8-aa8f-36b62f7b21bc",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a6fcbc80-f08e-4788-a491-6e2f3d79e79f",
+              "name": "app_url",
+              "value": "https://aldia.iasmtech.com",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "49031c4d-3438-4b81-b724-f668b73a20e8",
+      "name": "Armar aviso",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const marca = String(Math.floor(Date.now() / 1000));\nconst cuerpo = \"{}\";\nreturn [{ json: { marca, cuerpo, aFirmar: `${marca}.${cuerpo}` } }];\n"
+      }
+    },
+    {
+      "id": "b1dbac87-3e4a-4087-9f8e-ec9c102aeaf0",
+      "name": "Firmar aviso",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "binaryData": false,
+        "value": "={{ $json.aFirmar }}",
+        "dataPropertyName": "firmaCalculada",
+        "encoding": "hex"
+      }
+    },
+    {
+      "id": "e1b14190-907a-49bb-93b6-0ad0f1a7de0d",
+      "name": "Pedir avisos a la app",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.app_url.replace(/\\/+$/, '') }}/api/n8n/recordatorios",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-aldia-marca",
+              "value": "={{ $json.marca }}"
+            },
+            {
+              "name": "x-aldia-firma",
+              "value": "={{ $json.firmaCalculada }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.cuerpo }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "Cada hora": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Armar aviso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar aviso": {
+      "main": [
+        [
+          {
+            "node": "Firmar aviso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Firmar aviso": {
+      "main": [
+        [
+          {
+            "node": "Pedir avisos a la app",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Santiago",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "executionTimeout": 120,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {}
+}
