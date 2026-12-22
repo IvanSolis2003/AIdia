@@ -2,7 +2,7 @@
 
 PWA instalable para capturar cuentas, avisos y garantías, revisar la fecha y el monto, y dejarlos en Google Calendar.
 
-Estado: etapa 3 de 6 (agentes y confirmación). Faltan los flujos de n8n.
+Estado: etapa 3 de 6 (agentes y confirmación).
 
 ## Requisitos
 
@@ -48,6 +48,8 @@ El navegador sube el archivo directo al almacén, porque las funciones de Vercel
 Con la app instalada en Android, AlDía aparece en el menú de compartir. En iPhone no está disponible: usa los botones de Capturar.
 
 ## Puente con n8n
+
+Los flujos para importar, y cómo instalarlos, están en [`n8n/`](n8n/LEEME.md).
 
 Las llamadas en ambos sentidos llevan dos cabeceras: `x-aldia-marca` (segundos desde 1970) y `x-aldia-firma` (HMAC-SHA256 en hexadecimal de `marca.cuerpo`). Se rechaza lo que tenga más de 5 minutos.
 
