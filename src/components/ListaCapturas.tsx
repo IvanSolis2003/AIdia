@@ -4,7 +4,7 @@ import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { BotonBorrar } from "@/components/BotonBorrar";
-import type { listarCapturas } from "@/lib/capturas";
+import { type listarCapturas, motivoSinAgenda } from "@/lib/capturas";
 
 type Captura = Awaited<ReturnType<typeof listarCapturas>>[number];
 
@@ -31,6 +31,17 @@ function nombre(captura: Captura) {
   return captura.text?.split("\n")[0].slice(0, 60) ?? "";
 }
 
+function Motivo({ captura }: { captura: Captura }) {
+  const motivo = motivoSinAgenda(captura.extractions[0]);
+  return (
+    motivo && (
+      <Typography variant="body2" color="text.secondary">
+        {motivo}
+      </Typography>
+    )
+  );
+}
+
 export function ListaCapturas({ capturas }: { capturas: Captura[] }) {
   if (capturas.length === 0) {
     return <Typography color="text.secondary">Todavía no has capturado nada.</Typography>;
@@ -54,6 +65,7 @@ export function ListaCapturas({ capturas }: { capturas: Captura[] }) {
               Ver archivo
             </Link>
           )}
+          <Motivo captura={captura} />
           <Stack direction="row" sx={{ justifyContent: "flex-end" }}>
             <BotonBorrar id={captura.id} nombre={nombre(captura)} />
           </Stack>

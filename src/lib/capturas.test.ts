@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GET } from "@/app/api/capturas/[id]/archivo/route";
 import { POST } from "@/app/api/capturas/subida/route";
 import { LIMITE_BYTES, esRutaPropia, problemaDeArchivo, rutaDeArchivo } from "@/lib/archivos";
-import { borrarCaptura, listarCapturas, registrarArchivo, registrarTexto } from "@/lib/capturas";
+import { borrarCaptura, listarCapturas, motivoSinAgenda, registrarArchivo, registrarTexto } from "@/lib/capturas";
 
 type Fila = { id: string; userId: string; hash: string; fileUrl?: string; origin: string; status: string };
 
@@ -192,5 +192,20 @@ describe("borrar una captura", () => {
     expect(estado.filas).toHaveLength(1);
     expect(estado.archivos.size).toBe(1);
     expect(estado.itemsBorrados).toEqual([]);
+  });
+});
+
+describe("motivo de una captura sin agenda", () => {
+  const lectura = { kind: "cuenta", dueDate: new Date("2027-01-09"), _count: { items: 0 } };
+
+  it("explica por qué no se creó nada", () => {
+    expect(motivoSinAgenda({ ...lectura, kind: "otro", dueDate: null })).toBe("No encontramos nada que agendar.");
+    expect(motivoSinAgenda({ ...lectura, dueDate: null })).toBe("No encontramos una fecha.");
+    expect(motivoSinAgenda(lectura)).toBe("Ya tenías este vencimiento, así que no lo repetimos.");
+  });
+
+  it("no dice nada si hay un ítem o todavía no se lee", () => {
+    expect(motivoSinAgenda({ ...lectura, _count: { items: 1 } })).toBeNull();
+    expect(motivoSinAgenda(undefined)).toBeNull();
   });
 });

@@ -75,7 +75,21 @@ export async function registrarTexto(userId: string, texto: string): Promise<Res
 }
 
 export function listarCapturas(userId: string) {
-  return prisma().capture.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 50 });
+  return prisma().capture.findMany({
+    where: { userId },
+    orderBy: { createdAt: "desc" },
+    take: 50,
+    include: { extractions: { select: { kind: true, dueDate: true, _count: { select: { items: true } } } } },
+  });
+}
+
+type Lectura = { kind: string; dueDate: Date | null; _count: { items: number } };
+
+export function motivoSinAgenda(lectura?: Lectura) {
+  if (!lectura || lectura._count.items > 0) return null;
+  if (lectura.kind === "otro" || lectura.kind === "pregunta") return "No encontramos nada que agendar.";
+  if (!lectura.dueDate) return "No encontramos una fecha.";
+  return "Ya tenías este vencimiento, así que no lo repetimos.";
 }
 
 export function obtenerCaptura(userId: string, id: string) {
