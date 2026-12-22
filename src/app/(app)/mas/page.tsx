@@ -1,11 +1,16 @@
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
+import FormControlLabel from "@mui/material/FormControlLabel";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
+import Switch from "@mui/material/Switch";
+import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { cambiarAgendaAutomatica, desconectarCalendario } from "@/app/(app)/acciones";
+import { guardarAjustesAvisos } from "@/app/(app)/mas/acciones";
 import { auth, signOut } from "@/auth";
+import { BotonAvisos } from "@/components/BotonAvisos";
 import { BotonSalir } from "@/components/BotonSalir";
 import { Pantalla } from "@/components/Pantalla";
 import { prisma } from "@/lib/db";
@@ -19,6 +24,8 @@ const AVISOS = {
   invalido: { severidad: "error", texto: "No pudimos verificar la conexión. Vuelve a intentarlo." },
   error: { severidad: "error", texto: "Google no completó la conexión. Vuelve a intentarlo." },
 } as const;
+
+const HORAS = Array.from({ length: 17 }, (_, indice) => indice + 6);
 
 const ESTADOS = {
   conectado: { etiqueta: "Conectado", color: "success" },
@@ -82,6 +89,34 @@ export default async function Mas({ searchParams }: { searchParams: Promise<{ go
             {activa ? "Desactivar" : "Activar"}
           </Button>
         </form>
+      </Paper>
+      <Paper variant="outlined" sx={{ p: 2 }}>
+        <Typography sx={{ fontWeight: 700, mb: 0.5 }}>Avisos</Typography>
+        <BotonAvisos clave={process.env.VAPID_PUBLIC_KEY ?? ""} />
+        <Stack component="form" action={guardarAjustesAvisos} spacing={0.5} sx={{ mt: 1.5, alignItems: "flex-start" }}>
+          <FormControlLabel control={<Switch name="pausa" defaultChecked={usuario?.pushPaused} />} label="Pausar todos los avisos" />
+          <FormControlLabel control={<Switch name="tres_dias" defaultChecked={usuario?.remind3Days ?? true} />} label="Avisar 3 días antes" />
+          <FormControlLabel control={<Switch name="resumen" defaultChecked={usuario?.weeklySummary ?? true} />} label="Resumen de los domingos" />
+          <TextField
+            select
+            name="hora"
+            label="Hora de los avisos"
+            size="small"
+            defaultValue={usuario?.reminderHour ?? 9}
+            helperText="Hora de Chile. Siempre te avisamos el día 1 antes."
+            slotProps={{ select: { native: true } }}
+            sx={{ mt: 1, minWidth: 220 }}
+          >
+            {HORAS.map((hora) => (
+              <option key={hora} value={hora}>
+                {String(hora).padStart(2, "0")}:00
+              </option>
+            ))}
+          </TextField>
+          <Button type="submit" variant="outlined" size="small" sx={{ mt: 1 }}>
+            Guardar ajustes
+          </Button>
+        </Stack>
       </Paper>
       <BotonSalir salir={salir} />
     </Pantalla>

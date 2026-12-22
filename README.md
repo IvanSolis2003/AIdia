@@ -2,7 +2,7 @@
 
 PWA instalable para capturar cuentas, avisos y garantías, revisar la fecha y el monto, y dejarlos en Google Calendar.
 
-Estado: etapa 4 de 6 (Google Calendar).
+Estado: etapa 5 de 6 (avisos y preguntas).
 
 ## Requisitos
 
@@ -26,6 +26,8 @@ Copia `.env.example` a `.env.local` y completa:
 | `APP_URL` | Dirección pública de la app, para que n8n descargue los archivos |
 | `N8N_WEBHOOK_URL` | Webhook de n8n. Vacía, las capturas quedan como recibidas |
 | `N8N_SIGNING_SECRET` | Secreto compartido para firmar las llamadas; usa 32 bytes aleatorios o más |
+| `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` | Claves de los avisos push; genéralas con `node scripts/generar-vapid.mjs`. Vacías, no se envían avisos |
+| `N8N_CONSULTOR_URL` | Webhook del flujo Consultor. Vacía, el cuadro «Pregúntale» no aparece |
 | `GOOGLE_TOKEN_KEY` | Clave para cifrar los tokens de Google (AES-256-GCM): 32 bytes en base64, con `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`. Si la cambias, hay que reconectar Google |
 
 ## Google Cloud
@@ -52,6 +54,15 @@ Mientras el proyecto de Google esté en modo de prueba, la conexión puede expir
 3. Copia `BLOB_READ_WRITE_TOKEN` a `.env.local`.
 
 El navegador sube el archivo directo al almacén, porque las funciones de Vercel no reciben más de 4,5 MB.
+
+## Avisos
+
+1. Genera las claves con `node scripts/generar-vapid.mjs` y copia las dos líneas a `.env.local` y a Vercel. Si las cambias, hay que volver a activar los avisos en cada dispositivo.
+2. En Más, toca **Activar avisos**. El permiso se pide solo en ese momento. **Enviar aviso de prueba** confirma que llega.
+3. En Más eliges la hora de los avisos, si quieres el de 3 días antes (el de 1 día siempre sale) y el resumen de los domingos. **Pausar todos los avisos** los detiene sin borrar los dispositivos.
+4. Importa el flujo Recordador en n8n (ver `n8n/LEEME.md`): llama a la app cada hora y la app avisa a quien corresponda, una sola vez por aviso.
+
+En iPhone, los avisos solo funcionan con AlDía instalada en la pantalla de inicio (iOS 16.4 o más). Las suscripciones que el servicio de push rechaza como caducadas se borran solas. La app solo acepta suscripciones de Chrome, Firefox, Safari y Edge.
 
 ## Compartir hacia AlDía
 
