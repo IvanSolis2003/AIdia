@@ -94,6 +94,40 @@ async function recibirCompartido(request) {
   return Response.redirect("/capturar?compartido=1", 303);
 }
 
+self.addEventListener("push", (evento) => {
+  let aviso = {};
+  try {
+    aviso = evento.data ? evento.data.json() : {};
+  } catch {
+    aviso = {};
+  }
+  const titulo = typeof aviso.titulo === "string" && aviso.titulo ? aviso.titulo : "AlDía";
+  const texto = typeof aviso.texto === "string" ? aviso.texto : "";
+  const ruta = typeof aviso.url === "string" && /^\/(?!\/)/.test(aviso.url) ? aviso.url : "/";
+  evento.waitUntil(
+    self.registration.showNotification(titulo, {
+      body: texto,
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      data: { ruta },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (evento) => {
+  evento.notification.close();
+  const destino = new URL(evento.notification.data?.ruta ?? "/", self.location.origin).href;
+  evento.waitUntil(
+    (async () => {
+      const ventanas = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      const abierta = ventanas.find((ventana) => ventana.url.startsWith(self.location.origin));
+      if (!abierta) return self.clients.openWindow(destino);
+      await abierta.navigate(destino);
+      return abierta.focus();
+    })(),
+  );
+});
+
 self.addEventListener("fetch", (evento) => {
   const request = evento.request;
   const url = new URL(request.url);

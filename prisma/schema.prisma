@@ -67,6 +67,11 @@ model User {
   name              String?
   timeZone          String             @default("America/Santiago")
   autoSchedule      Boolean            @default(false)
+  pushPaused        Boolean            @default(false)
+  remind3Days       Boolean            @default(true)
+  weeklySummary     Boolean            @default(true)
+  reminderHour      Int                @default(9)
+  lastSummaryOn     DateTime?          @db.Date
   createdAt         DateTime           @default(now())
   googleConnection  GoogleConnection?
   inboxSources      InboxSource[]

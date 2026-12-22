@@ -7,6 +7,14 @@ export function hoyEnSantiago(ahora = new Date()) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(ahora);
 }
 
+export function horaEnSantiago(ahora = new Date()) {
+  return Number(new Intl.DateTimeFormat("en-GB", { timeZone: "America/Santiago", hour: "2-digit", hourCycle: "h23" }).format(ahora));
+}
+
+export function esDomingoEnSantiago(ahora = new Date()) {
+  return new Intl.DateTimeFormat("en-US", { timeZone: "America/Santiago", weekday: "long" }).format(ahora) === "Sunday";
+}
+
 export function fechaDudosa(fecha: string, hoy = hoyEnSantiago()) {
   const limite = `${Number(hoy.slice(0, 4)) + 2}${hoy.slice(4)}`;
   return fecha < hoy || fecha > limite;
