@@ -2,7 +2,7 @@ import { z } from "zod";
 import { cifrar, descifrar, descifrarONulo } from "@/lib/cifrado";
 import { prisma } from "@/lib/db";
 
-export const API_CALENDARIO = "https://www.googleapis.com/calendar/v3";
+export const API_CALENDARIO = process.env.GOOGLE_CALENDAR_API_URL ?? "https://www.googleapis.com/calendar/v3";
 export const COOKIE_GOOGLE = "aldia_google";
 
 const PERMISOS = {

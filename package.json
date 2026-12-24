@@ -10,6 +10,9 @@
     "tipos": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "eval": "node --env-file-if-exists=.env.local eval/evaluar.mjs",
+    "e2e:base": "docker compose -f e2e/docker-compose.yml up -d --wait",
+    "e2e:migrar": "node --env-file=e2e/entorno.env node_modules/prisma/build/index.js migrate deploy",
+    "e2e": "playwright test",
     "postinstall": "prisma generate",
     "db:migrar": "node --env-file-if-exists=.env.local node_modules/prisma/build/index.js migrate dev",
     "db:desplegar": "node --env-file-if-exists=.env.local node_modules/prisma/build/index.js migrate deploy"
@@ -19,6 +22,7 @@
     "@emotion/styled": "^11.14.1",
     "@mui/material": "^9.6.0",
     "@mui/material-nextjs": "^9.6.0",
+    "@neondatabase/serverless": "^1.2.2",
     "@prisma/adapter-neon": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@vercel/blob": "^2.9.0",
@@ -29,6 +33,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/node": "^24",
     "@types/react": "^19",
     "@types/react-dom": "^19",
