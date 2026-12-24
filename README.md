@@ -2,7 +2,7 @@
 
 PWA instalable para capturar cuentas, avisos y garantías, revisar la fecha y el monto, y dejarlos en Google Calendar.
 
-Estado: etapa 6 de 6 (correos, evaluación y cierre). Falta probar todo con servicios reales y agregar las pruebas de extremo a extremo.
+Estado: etapa 6 de 6 (correos, evaluación y cierre). Falta probar todo con servicios reales.
 
 Cómo se pensó y qué decisiones se tomaron: [caso de estudio](docs/caso-de-estudio.md).
 
@@ -154,6 +154,21 @@ npm test
 npm run build
 ```
 
+### Pruebas de extremo a extremo
+
+Corren la app compilada en un navegador con tamaño de teléfono (Playwright), contra una base PostgreSQL local, un n8n simulado (`scripts/simulador-n8n.mjs`) y un Google Calendar falso (`e2e/google-falso.mjs`). Cubren: sin sesión se pide entrar y el crédito de iasmtech.com, captura → propuesta → confirmación → evento, agendado automático → deshacer → evento borrado, un documento repetido sin duplicar vencimiento ni evento, y correos (inscrito y verificado entra; sin verificar o de otra dirección se descarta).
+
+Necesitan Docker. La sesión se simula con una cookie firmada con el secreto de prueba de `e2e/entorno.env`, que solo sirve para esta base local:
+
+```bash
+npm run e2e:base
+npm run e2e:migrar
+npm run build
+npm run e2e
+```
+
+`e2e:base` levanta PostgreSQL y un proxy de WebSocket (`wsproxy`, de Neon) para que el mismo adaptador de Neon de producción funcione en local. La app solo lo usa si existe `DATABASE_WS_PROXY`, que nunca se define en producción. Con `GOOGLE_CALENDAR_API_URL` la app apunta a otro servidor de Calendar; sin ella usa el de Google. El CI las corre en un trabajo aparte.
+
 ## Dependencias y por qué
 
 | Paquete | Para qué |
@@ -163,6 +178,8 @@ npm run build
 | `next-auth` (Auth.js v5, en beta) | Inicio de sesión con Google y sesión en cookie httpOnly |
 | `prisma`, `@prisma/client`, `@prisma/adapter-neon` | Modelo de datos, migraciones y conexión a Neon |
 | `@vercel/blob` | Archivos privados y subida directa desde el navegador |
+| `@neondatabase/serverless` | Controlador de Neon que usa el adaptador de Prisma. Ya se instalaba como dependencia del adaptador; se declara porque `src/lib/db.ts` y las pruebas de extremo a extremo lo importan |
 | `zod` | Validar lo que devuelven n8n y la IA antes de guardarlo |
+| `@playwright/test` | Pruebas de extremo a extremo en un navegador (solo desarrollo) |
 | `vitest` | Pruebas |
 | `typescript`, `eslint`, `eslint-config-next`, `@types/*` | Tipos y revisión de código |
