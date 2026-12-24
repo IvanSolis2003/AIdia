@@ -7,7 +7,7 @@ export type Resultado = { estado: "creada"; id: string } | { estado: "repetida" 
 
 type DatosCaptura = {
   userId: string;
-  origin: "foto" | "pdf" | "texto";
+  origin: "foto" | "pdf" | "texto" | "correo";
   hash: string;
   fileUrl?: string;
   text?: string;
@@ -48,7 +48,7 @@ async function crearSiNoExiste(datos: DatosCaptura) {
   }
 }
 
-export async function registrarArchivo(userId: string, ruta: string): Promise<Resultado> {
+export async function registrarArchivo(userId: string, ruta: string, origen?: "correo"): Promise<Resultado> {
   if (!esRutaPropia(userId, ruta)) return error("No tienes acceso a ese archivo.");
   const archivo = await leerArchivo(ruta);
   if (!archivo) return error("No encontramos el archivo. Súbelo otra vez.");
@@ -60,17 +60,22 @@ export async function registrarArchivo(userId: string, ruta: string): Promise<Re
     return error("Solo se aceptan imágenes o PDF de hasta 10 MB.");
   }
 
-  const { nueva, captura } = await crearSiNoExiste({ userId, origin, hash: huella(contenido), fileUrl: archivo.url });
+  const { nueva, captura } = await crearSiNoExiste({
+    userId,
+    origin: origen ?? origin,
+    hash: huella(contenido),
+    fileUrl: archivo.url,
+  });
   if (nueva) return { estado: "creada", id: captura.id };
   if (captura.fileUrl !== archivo.url) await borrarArchivo(archivo.url);
   return { estado: "repetida" };
 }
 
-export async function registrarTexto(userId: string, texto: string): Promise<Resultado> {
+export async function registrarTexto(userId: string, texto: string, origen: "texto" | "correo" = "texto"): Promise<Resultado> {
   const limpio = texto.replace(/\r\n/g, "\n").trim();
   if (!limpio) return error("Pega un texto antes de guardar.");
   if (limpio.length > MAX_TEXTO) return error("El texto es demasiado largo.");
-  const { nueva, captura } = await crearSiNoExiste({ userId, origin: "texto", hash: huella(limpio), text: limpio });
+  const { nueva, captura } = await crearSiNoExiste({ userId, origin: origen, hash: huella(limpio), text: limpio });
   return nueva ? { estado: "creada", id: captura.id } : { estado: "repetida" };
 }
 
