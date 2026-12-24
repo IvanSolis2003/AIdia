@@ -6,6 +6,8 @@ Estado: etapa 6 de 6 (correos, evaluación y cierre). Falta probar todo con serv
 
 Cómo se pensó y qué decisiones se tomaron: [caso de estudio](docs/caso-de-estudio.md).
 
+Para ponerla en marcha con servicios reales: [guía de puesta en marcha](docs/puesta-en-marcha.md).
+
 ## Arquitectura
 
 ```mermaid
