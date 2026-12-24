@@ -9,6 +9,7 @@
     "lint": "eslint",
     "tipos": "next typegen && tsc --noEmit",
     "test": "vitest run",
+    "eval": "node --env-file-if-exists=.env.local eval/evaluar.mjs",
     "postinstall": "prisma generate",
     "db:migrar": "node --env-file-if-exists=.env.local node_modules/prisma/build/index.js migrate dev",
     "db:desplegar": "node --env-file-if-exists=.env.local node_modules/prisma/build/index.js migrate deploy"

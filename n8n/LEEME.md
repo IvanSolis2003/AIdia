@@ -7,8 +7,9 @@
 | `aldia-03-validador.json` | Marca duplicados y fechas dudosas |
 | `aldia-04-recordador.json` | Cada hora le pide a la app que revise qué avisar |
 | `aldia-05-consultor.json` | Responde preguntas con los datos que la app le envía |
+| `aldia-06-correo.json` | Lee el buzón de AlDía y pasa a la app los correos de quien los inscribió |
 
-Hechos para n8n 2.44. Las pruebas del repositorio ejecutan el código de sus nodos, pero todavía no se han importado en un n8n real.
+Hechos para n8n 2.44. Las pruebas del repositorio ejecutan el código de sus nodos, pero todavía no se han importado en un n8n real. En el flujo Correo, además, el intervalo del Gmail Trigger, el orden de las cabeceras que devuelve Gmail y el nombre del campo del adjunto se tomaron de la documentación y del código de n8n y están por confirmar con un buzón real.
 
 ## Instalación
 
@@ -29,9 +30,18 @@ Hechos para n8n 2.44. Las pruebas del repositorio ejecutan el código de sus nod
 
 El Consultor solo recibe los vencimientos de la semana y lo que hay por pagar, y solo responde texto: no usa herramientas, no llama a la app y no puede escribir nada.
 
+### Correo
+
+1. Crea una cuenta de Gmail solo para AlDía. No uses la tuya: el flujo borra cada correo de ese buzón después de procesarlo.
+2. En n8n, crea una credencial **Gmail OAuth2** para esa cuenta (con permiso para leer y borrar correos).
+3. Importa `aldia-06-correo.json`, completa su nodo **Config** (`app_url`) y elige la credencial Gmail en **Correo nuevo**, **Leer autenticidad** y **Borrar correo**, y la credencial Crypto en **Firmar correo**. Publícalo: revisa el buzón cada 5 minutos.
+4. En la app, define `CORREO_DE_ALDIA` con la dirección del buzón y, en Más, inscribe los correos desde los que reenviarás.
+
+El flujo marca un correo como auténtico solo si la primera cabecera `Authentication-Results` (la que agrega Gmail al recibirlo) trae `dmarc=pass`; así un remitente falso no puede hacerse pasar por una dirección inscrita. Solo manda a la app el texto y un adjunto de imagen o PDF de hasta 3 MB (el límite de Vercel para un cuerpo es 4,5 MB).
+
 ## Privacidad
 
-Los cinco flujos tienen desactivado el guardado de ejecuciones, para que n8n no conserve documentos ni preguntas. Para depurar un problema puedes activarlo un momento y volver a apagarlo.
+Los seis flujos tienen desactivado el guardado de ejecuciones, para que n8n no conserve documentos ni preguntas. Para depurar un problema puedes activarlo un momento y volver a apagarlo.
 
 Revisa las condiciones de datos de Gemini antes de enviar documentos reales. El Consultor le envía a Gemini los títulos, fechas y montos de lo que vence.
 

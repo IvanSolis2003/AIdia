@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { agregarCorreo, quitarCorreo } from "@/lib/correos";
 import { prisma } from "@/lib/db";
 import { esquemaSuscripcion, notificar, pushConfigurado } from "@/lib/push";
 import { usuarioActual } from "@/lib/sesion";
@@ -50,5 +51,20 @@ export async function guardarAjustesAvisos(datos: FormData) {
   };
   await prisma().user.update({ where: { id: userId }, data: cambios });
   await prisma().auditLog.create({ data: { userId, action: "cambiar_ajustes_avisos", entity: "User", entityId: userId, detail: cambios } });
+  revalidatePath("/mas");
+}
+
+export async function inscribirCorreo(_anterior: { error: string }, datos: FormData) {
+  const userId = await usuarioActual();
+  if (!userId) return { error: "Vuelve a iniciar sesión." };
+  const resultado = await agregarCorreo(userId, String(datos.get("correo") ?? ""));
+  revalidatePath("/mas");
+  return { error: resultado.ok ? "" : resultado.mensaje };
+}
+
+export async function desinscribirCorreo(id: string) {
+  const userId = await usuarioActual();
+  if (!userId) return;
+  await quitarCorreo(userId, String(id));
   revalidatePath("/mas");
 }

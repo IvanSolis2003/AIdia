@@ -8,11 +8,13 @@ import Switch from "@mui/material/Switch";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { cambiarAgendaAutomatica, desconectarCalendario } from "@/app/(app)/acciones";
-import { guardarAjustesAvisos } from "@/app/(app)/mas/acciones";
+import { desinscribirCorreo, guardarAjustesAvisos } from "@/app/(app)/mas/acciones";
 import { auth, signOut } from "@/auth";
 import { BotonAvisos } from "@/components/BotonAvisos";
 import { BotonSalir } from "@/components/BotonSalir";
+import { FormularioCorreo } from "@/components/FormularioCorreo";
 import { Pantalla } from "@/components/Pantalla";
+import { MAX_CORREOS, listarCorreos } from "@/lib/correos";
 import { prisma } from "@/lib/db";
 import { conexionDe } from "@/lib/google";
 
@@ -38,6 +40,7 @@ export default async function Mas({ searchParams }: { searchParams: Promise<{ go
   const userId = sesion?.user?.id ?? "";
   const usuario = await prisma().user.findUnique({ where: { id: userId } });
   const conexion = userId ? await conexionDe(userId) : null;
+  const correos = userId ? await listarCorreos(userId) : [];
   const { google } = await searchParams;
   const activa = usuario?.autoSchedule ?? false;
   const estado = conexion?.status ?? "desconectado";
@@ -117,6 +120,28 @@ export default async function Mas({ searchParams }: { searchParams: Promise<{ go
             Guardar ajustes
           </Button>
         </Stack>
+      </Paper>
+      <Paper variant="outlined" sx={{ p: 2 }}>
+        <Typography sx={{ fontWeight: 700, mb: 0.5 }}>Correos inscritos</Typography>
+        <Typography variant="body2" color="text.secondary">
+          {process.env.CORREO_DE_ALDIA
+            ? `Reenvía una cuenta o un aviso a ${process.env.CORREO_DE_ALDIA} desde uno de estos correos y queda como propuesta en Hoy. `
+            : "El reenvío por correo aún no está configurado. "}
+          Los correos de otras direcciones se descartan. Hasta {MAX_CORREOS} correos.
+        </Typography>
+        <Stack spacing={0.5} sx={{ mt: 1 }}>
+          {correos.map((correo) => (
+            <Stack key={correo.id} direction="row" sx={{ alignItems: "center", justifyContent: "space-between" }}>
+              <Typography variant="body2">{correo.address}</Typography>
+              <form action={desinscribirCorreo.bind(null, correo.id)}>
+                <Button type="submit" size="small" color="inherit">
+                  Quitar
+                </Button>
+              </form>
+            </Stack>
+          ))}
+        </Stack>
+        <FormularioCorreo />
       </Paper>
       <BotonSalir salir={salir} />
     </Pantalla>

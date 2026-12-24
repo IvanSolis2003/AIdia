@@ -2,7 +2,30 @@
 
 PWA instalable para capturar cuentas, avisos y garantías, revisar la fecha y el monto, y dejarlos en Google Calendar.
 
-Estado: etapa 5 de 6 (avisos y preguntas).
+Estado: etapa 6 de 6 (correos, evaluación y cierre). Falta probar todo con servicios reales y agregar las pruebas de extremo a extremo.
+
+Cómo se pensó y qué decisiones se tomaron: [caso de estudio](docs/caso-de-estudio.md).
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+  persona([Persona]) -->|foto, PDF, texto| app[AlDía: Next.js en Vercel]
+  persona -->|reenvía un correo| buzon[Buzón de AlDía en Gmail]
+  buzon --> n8nCorreo[n8n: Correo]
+  n8nCorreo -->|firmado| app
+  app -->|firmado| orq[n8n: Orquestador]
+  orq --> ext[Extractor con Gemini]
+  orq --> val[Validador]
+  orq -->|resultado firmado| app
+  app --> bd[(PostgreSQL en Neon)]
+  app --> blob[(Vercel Blob privado)]
+  app -->|evento| cal[Google Calendar]
+  rec[n8n: Recordador, cada hora] -->|firmado| app
+  app -->|push| persona
+```
+
+La app es la única que toca la base de datos: n8n y la IA solo reciben datos y devuelven JSON, que la app valida con Zod antes de guardar. Todo lo que cruza entre la app y n8n va firmado con HMAC. Nada se agenda solo sin confianza de 0,90 o más y sin duplicado; el resto queda propuesto hasta que la persona confirma.
 
 ## Requisitos
 
@@ -28,6 +51,7 @@ Copia `.env.example` a `.env.local` y completa:
 | `N8N_SIGNING_SECRET` | Secreto compartido para firmar las llamadas; usa 32 bytes aleatorios o más |
 | `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` | Claves de los avisos push; genéralas con `node scripts/generar-vapid.mjs`. Vacías, no se envían avisos |
 | `N8N_CONSULTOR_URL` | Webhook del flujo Consultor. Vacía, el cuadro «Pregúntale» no aparece |
+| `CORREO_DE_ALDIA` | Dirección del buzón de AlDía, solo para mostrarla en Más. Vacía, Más avisa que el reenvío no está configurado |
 | `GOOGLE_TOKEN_KEY` | Clave para cifrar los tokens de Google (AES-256-GCM): 32 bytes en base64, con `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`. Si la cambias, hay que reconectar Google |
 
 ## Google Cloud
@@ -64,6 +88,29 @@ El navegador sube el archivo directo al almacén, porque las funciones de Vercel
 
 En iPhone, los avisos solo funcionan con AlDía instalada en la pantalla de inicio (iOS 16.4 o más). Las suscripciones que el servicio de push rechaza como caducadas se borran solas. La app solo acepta suscripciones de Chrome, Firefox, Safari y Edge.
 
+## Correos
+
+1. Crea una cuenta de Gmail solo para AlDía, distinta de la tuya, y pon su dirección en `CORREO_DE_ALDIA`. Importa el flujo Correo en n8n (ver `n8n/LEEME.md`) con las credenciales de ese buzón.
+2. En Más, en **Correos inscritos**, agrega la dirección desde la que reenviarás (hasta 5).
+3. Reenvía una cuenta o un aviso al buzón de AlDía. Queda como propuesta en Hoy, igual que una captura.
+
+Qué hace el flujo con cada correo:
+
+- Solo cuenta lo que viene de un remitente inscrito **y** que Gmail verificó (DMARC). El resto se descarta; si es una dirección inscrita sin verificar, queda en el registro de esa persona.
+- A la app llegan el asunto, el cuerpo (hasta 20.000 caracteres) y un adjunto de imagen o PDF de hasta 3 MB. Pasan por el mismo proceso que una captura. El correo original se borra del buzón al terminar y no se guarda.
+- Si la app no responde, el correo queda sin leer en el buzón y no se vuelve a procesar solo: revísalo a mano.
+
+## Evaluación
+
+`eval/casos.json` tiene 30 documentos de ejemplo, sin datos reales, con la fecha y el monto esperados. Para medir una versión del Extractor necesitas una clave de Gemini en `GEMINI_API_KEY` (en `.env.local`):
+
+```bash
+npm run eval
+npm run eval -- --flujo ruta/a/otro-extractor.json
+```
+
+El script ejecuta el código de los nodos del flujo tal como está en n8n, cuenta fechas y montos correctos, y cuántas veces la fecha salió mal con confianza de 0,90 o más (esas serían las que se agendarían solas). Guarda el resultado en `eval/resultados/<versión>.json` y muestra una tabla comparando todas las versiones. Para comparar un prompt nuevo, copia el flujo, cambia el prompt y su `promptVersion`, y córrelo con `--flujo`. Sirve también para decidir si el umbral de 0,90 se queda o sube.
+
 ## Compartir hacia AlDía
 
 Con la app instalada en Android, AlDía aparece en el menú de compartir. En iPhone no está disponible: usa los botones de Capturar.
@@ -76,6 +123,7 @@ Las llamadas en ambos sentidos llevan dos cabeceras: `x-aldia-marca` (segundos d
 
 | Dirección | Contenido |
 | --- | --- |
+| n8n → `POST /api/n8n/correo` | `remitente`, `asunto`, `texto`, `autenticado` y un `adjunto` opcional (`nombre`, `tipo`, `contenido` en base64). La app decide a quién pertenece según los correos inscritos |
 | App → `N8N_WEBHOOK_URL` | `captureId`, `today`, `text`, `fileUrl` (enlace firmado) e `items` existentes |
 | n8n → `POST /api/n8n/resultado` | El contrato de `src/lib/contrato.ts`, o `{ captureId, error }` |
 

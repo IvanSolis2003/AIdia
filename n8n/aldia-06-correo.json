@@ -1,0 +1,295 @@
+{
+  "name": "AlDía 06 · Correo",
+  "nodes": [
+    {
+      "id": "47683207-b92a-4149-ba7d-2c638a6a0057",
+      "name": "Notas",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -340
+      ],
+      "parameters": {
+        "content": "## AlDía 06 · Correo\nLee el buzón propio de AlDía (distinto al tuyo) y pasa cada correo a la app. La app decide si el remitente está inscrito: si no, lo descarta. Solo se envía a la app el texto y un adjunto de imagen o PDF de hasta 3 MB; el correo original se borra del buzón al terminar.\n\nAntes de publicar: completa **Config** y elige la credencial **Gmail OAuth2** del buzón de AlDía en **Correo nuevo**, **Leer autenticidad** y **Borrar correo**, y la credencial **Crypto** en **Firmar correo**.\n\nEl correo cuenta como auténtico solo si la primera cabecera Authentication-Results (la que agrega Gmail) trae dmarc=pass.",
+        "height": 240,
+        "width": 520
+      }
+    },
+    {
+      "id": "27d47edc-dd02-4e3d-9202-ff3b7da58d6c",
+      "name": "Correo nuevo",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyX",
+              "value": 5,
+              "unit": "minutes"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "readStatus": "unread"
+        },
+        "options": {
+          "downloadAttachments": true
+        }
+      }
+    },
+    {
+      "id": "6f5d0111-ecd8-4c77-9610-18f24bfc88d7",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "343283ca-8d8a-4de2-a488-fad1971ab752",
+              "name": "app_url",
+              "value": "https://aldia.iasmtech.com",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "76c2f56e-87ec-4ca1-9225-25d2fd94f3dc",
+      "name": "Preparar correo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const correo = $input.first();\nconst json = correo.json;\nconst remitente = String(json.from?.value?.[0]?.address ?? \"\").trim().toLowerCase();\nif (!remitente) return [];\nconst tipos = [\"image/jpeg\", \"image/png\", \"image/webp\", \"image/heic\", \"image/heif\", \"application/pdf\"];\nlet adjunto = null;\nfor (const [clave, dato] of Object.entries(correo.binary ?? {})) {\n  if (!tipos.includes(dato.mimeType)) continue;\n  const contenido = await this.helpers.getBinaryDataBuffer(0, clave);\n  if (contenido.length === 0 || contenido.length > 3 * 1024 * 1024) continue;\n  adjunto = { nombre: dato.fileName || \"adjunto\", tipo: dato.mimeType, contenido: contenido.toString(\"base64\") };\n  break;\n}\nreturn [\n  {\n    json: {\n      id: json.id,\n      remitente,\n      asunto: String(json.subject ?? \"\").slice(0, 300),\n      texto: String(json.text ?? \"\").slice(0, 20000),\n      adjunto,\n    },\n  },\n];\n"
+      }
+    },
+    {
+      "id": "837c1bdd-740f-4fcc-ba77-81a779308ac3",
+      "name": "Leer autenticidad",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://gmail.googleapis.com/gmail/v1/users/me/messages/' + encodeURIComponent($json.id) }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "gmailOAuth2",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "format",
+              "value": "metadata"
+            },
+            {
+              "name": "metadataHeaders",
+              "value": "Authentication-Results"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "37f5efaf-e26a-4aec-ad66-9e1d12ae5740",
+      "name": "Armar envío",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const correo = $(\"Preparar correo\").first().json;\nconst cabeceras = $input.first().json.payload?.headers ?? [];\nconst propias = cabeceras.filter((cabecera) => String(cabecera.name).toLowerCase() === \"authentication-results\");\nconst recibida = String(propias[0]?.value ?? \"\");\nconst autenticado = /^\\s*mx\\.google\\.com\\s*;/i.test(recibida) && /\\bdmarc=pass\\b/i.test(recibida);\nconst marca = String(Math.floor(Date.now() / 1000));\nconst cuerpo = JSON.stringify({\n  remitente: correo.remitente,\n  asunto: autenticado ? correo.asunto : \"\",\n  texto: autenticado ? correo.texto : \"\",\n  autenticado,\n  ...(autenticado && correo.adjunto ? { adjunto: correo.adjunto } : {}),\n});\nreturn [{ json: { marca, cuerpo, aFirmar: `${marca}.${cuerpo}` } }];\n"
+      }
+    },
+    {
+      "id": "344c5f7f-37da-4218-8ac8-c48218b0cdc0",
+      "name": "Firmar correo",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "binaryData": false,
+        "value": "={{ $json.aFirmar }}",
+        "dataPropertyName": "firmaCalculada",
+        "encoding": "hex"
+      }
+    },
+    {
+      "id": "9bbbbd46-6e48-46c5-97dc-81e520d236c1",
+      "name": "Enviar a la app",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.app_url.replace(/\\/+$/, '') }}/api/n8n/correo",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-aldia-marca",
+              "value": "={{ $json.marca }}"
+            },
+            {
+              "name": "x-aldia-firma",
+              "value": "={{ $json.firmaCalculada }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.cuerpo }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "4e1d6dcd-a36c-4085-b235-502060b9f12e",
+      "name": "Borrar correo",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "delete",
+        "messageId": "={{ $('Preparar correo').first().json.id }}"
+      }
+    }
+  ],
+  "connections": {
+    "Correo nuevo": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Preparar correo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar correo": {
+      "main": [
+        [
+          {
+            "node": "Leer autenticidad",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer autenticidad": {
+      "main": [
+        [
+          {
+            "node": "Armar envío",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar envío": {
+      "main": [
+        [
+          {
+            "node": "Firmar correo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Firmar correo": {
+      "main": [
+        [
+          {
+            "node": "Enviar a la app",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar a la app": {
+      "main": [
+        [
+          {
+            "node": "Borrar correo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Santiago",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "executionTimeout": 120,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {}
+}
